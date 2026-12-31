@@ -5,10 +5,10 @@
 // `silence` is what happens if you say nothing. Sometimes that is the kind thing to do.
 
 export const TONES = {
-  open:  { name: 'Steady',       line: 'You looked like someone it was safe to talk to.' },
-  sharp: { name: 'Sharp',        line: 'You had edges. People got careful around you.' },
-  big:   { name: 'Towering',     line: 'You filled the room. There wasn’t much left for anyone else.' },
-  gone:  { name: 'Barely there', line: 'You faded out, and they had to guess the rest.' }
+  open:  { name: 'Steady', hint: 'easy to talk to', line: 'You looked like someone it was safe to talk to.' },
+  sharp: { name: 'Sharp', hint: 'all edges', line: 'You had edges. People got careful around you.' },
+  big:   { name: 'Towering', hint: 'filling the room', line: 'You filled the room. There wasn’t much left for anyone else.' },
+  gone:  { name: 'Barely there', hint: 'fading out', line: 'You faded out, and they had to guess the rest.' }
 };
 
 // What the same words turn into at a different volume.
@@ -19,9 +19,16 @@ export const VOLUME = {
   gone:  { quiet: 'I almost missed that you’d spoken.',            loud: 'It sounded like a door closing.' }
 };
 
+// Three places, two conversations in each. The place sets the colour and the furniture.
+export const PLACES = {
+  red:   { title: 'Under pressure', line: 'Blame and credit' },
+  amber: { title: 'In a group',     line: 'Who gets the attention' },
+  blue:  { title: 'One to one',     line: 'Hearing something hard' }
+};
+
 export const ROOMS = {
   red: {
-    title: 'The deadline',
+    place: 'red', title: 'The deadline',
     who: 'With Aarav and Rhea',
     brief: 'The deck goes to the panel in two hours and the layout isn’t finished. You thought someone else had it.',
     people: ['Aarav', 'Rhea'],
@@ -66,7 +73,7 @@ export const ROOMS = {
   },
 
   amber: {
-    title: 'The rough idea',
+    place: 'amber', title: 'The rough idea',
     who: 'With Prachi and Kabir',
     brief: 'Three of you, one campaign, nothing on the wall yet. Prachi doesn’t usually go first. Today she does.',
     people: ['Prachi', 'Kabir'],
@@ -114,7 +121,7 @@ export const ROOMS = {
   },
 
   blue: {
-    title: 'After the call',
+    place: 'blue', title: 'After the call',
     who: 'With Neha',
     brief: 'The client call ended four minutes ago. You thought it went well. Neha has asked if you’ve got a second.',
     people: ['Neha'],
@@ -153,5 +160,139 @@ export const ROOMS = {
         silence: { tone: 'gone', seat: 'Neha', echo: 'I’ll assume nothing is going to change. I hope I’m wrong.' }
       }
     ]
+  },
+
+  credit: {
+    place: 'red', title: 'The credit',
+    who: 'With Vikram and Rhea',
+    brief: 'The panel said yes, and your lead wants to know how it came together. Rhea rebuilt half the slides last night. You know that. Vikram doesn’t.',
+    people: ['Vikram', 'Rhea'],
+    beats: [
+      {
+        lines: [{ who: 'Vikram', text: 'They loved it, especially the opening. Whose idea was that?' }],
+        replies: [
+          { tone: 'big', text: 'That was me, actually. I had it on day one.', seat: 'Rhea', echo: 'You did have it on day one. I’m the one who made it work, at two in the morning.' },
+          { tone: 'gone', text: 'Oh, it was nothing really. We got lucky.', seat: 'Vikram', echo: 'I asked a real question. I still don’t know who to thank.' },
+          { tone: 'open', text: 'The idea was mine. Rhea’s the one who made it work.', seat: 'Rhea', echo: 'I’d already decided you wouldn’t say it.' }
+        ],
+        silence: { tone: 'gone', seat: 'Rhea', echo: 'I waited to see if you’d say my name. Then I listened to you not say it.' }
+      },
+      {
+        after: {
+          open: [{ who: 'Rhea', text: 'We both did the opening. The middle was a bit of a mess, honestly.' }],
+          hurt: [{ who: 'Rhea', text: 'It was a group effort. The middle was a bit of a mess, honestly.' }]
+        },
+        replies: [
+          { tone: 'sharp', text: 'The middle was your section, though.', seat: 'Rhea', echo: 'I kept it vague to protect us both. You put my name on it.' },
+          { tone: 'big', text: 'It came together because I kept pushing everyone.', seat: 'Vikram', echo: 'Interesting. Nobody else has mentioned being pushed.' },
+          { tone: 'open', text: 'I left that part too late. The mess was mine.', seat: 'Vikram', echo: 'People rarely hand me their mistakes. I believe the rest of what you say more now.' }
+        ],
+        silence: { tone: 'gone', seat: 'Rhea', echo: 'I admitted something for both of us, and you let me hold it alone.' }
+      },
+      {
+        after: {
+          open: [{ who: 'Vikram', text: 'Good. Someone needs to present this upstairs on Friday. Who should it be?' }],
+          hurt: [{ who: 'Vikram', text: 'Right. Someone needs to present this upstairs on Friday. Who should it be?' }]
+        },
+        replies: [
+          { tone: 'big', text: 'I should. I know it best.', seat: 'Rhea', echo: 'You might be right. I’d have liked the question to reach me first.' },
+          { tone: 'gone', text: 'Whoever you like. I’m easy.', seat: 'Vikram', echo: 'I was offering you something. You handed it back without looking.' },
+          { tone: 'open', text: 'Both of us. Rhea, would you want to open?', seat: 'Rhea', echo: 'You asked me, in front of him. That’s the part I’ll remember.' }
+        ],
+        silence: { tone: 'open', seat: 'Rhea', echo: 'You left a gap, and I put my hand up. I don’t usually.' }
+      }
+    ]
+  },
+
+  news: {
+    place: 'amber', title: 'Your news',
+    who: 'With Dev and Meher',
+    brief: 'Dinner with two old friends. You got the job today and you’re bursting to say so. Nobody has asked yet.',
+    people: ['Meher', 'Dev'], dinner: true,
+    beats: [
+      {
+        lines: [{ who: 'Dev', text: 'Sorry I’m quiet. It’s been a horrible week. They let half my team go.' }],
+        replies: [
+          { tone: 'big', text: 'Ugh, work. Speaking of which, guess who got the job today?', seat: 'Dev', echo: 'I’m happy for you. I really am. I just wasn’t finished being sad yet.' },
+          { tone: 'sharp', text: 'At least it wasn’t you, right?', seat: 'Dev', echo: 'It wasn’t me. It was four people I hired.' },
+          { tone: 'open', text: 'Half the team? What happened?', seat: 'Dev', echo: 'Everyone else said “that’s awful” and moved on. You asked.' }
+        ],
+        silence: { tone: 'open', seat: 'Meher', echo: 'You didn’t fill the gap. Dev did, eventually. I think he needed to.' }
+      },
+      {
+        after: {
+          open: [{ who: 'Dev', text: 'I had to tell them myself. One of them just kept saying thank you.' }],
+          hurt: [{ who: 'Dev', text: 'Anyway. I had to tell them myself. One of them just kept saying thank you.' }]
+        },
+        replies: [
+          { tone: 'big', text: 'That happened to me once. Worse, actually. So what I did was…', seat: 'Dev', echo: 'I was in the room with those four people. Then suddenly I was in yours.' },
+          { tone: 'sharp', text: 'You can’t take these things personally.', seat: 'Dev', echo: 'I told you something personal. I’ll try to tell you less of it.' },
+          { tone: 'open', text: 'That sounds like the hardest part.', seat: 'Dev', echo: 'It was. I hadn’t known that until you said it.' }
+        ],
+        silence: { tone: 'gone', seat: 'Dev', echo: 'I looked up and got nothing back, so I reached for the menu.' }
+      },
+      {
+        after: {
+          open: [{ who: 'Meher', text: 'I’m glad you told us, Dev. And you? You’ve been smiling at your phone.' }],
+          hurt: [{ who: 'Meher', text: 'So. New subject. You’ve been smiling at your phone all night.' }]
+        },
+        replies: [
+          { tone: 'big', text: 'Finally! I got the job. Wait till you hear the salary.', seat: 'Dev', echo: 'I’d have cheered. “Finally” is the word I’ll remember.' },
+          { tone: 'gone', text: 'Oh, it’s nothing. Doesn’t matter.', seat: 'Meher', echo: 'So there was something. You didn’t trust us to be sad and happy on the same night.' },
+          { tone: 'open', text: 'I got the job. I didn’t want to walk over Dev’s news with it.', seat: 'Dev', echo: 'You held that all evening for me. Now I actually want to celebrate.' }
+        ],
+        silence: { tone: 'gone', seat: 'Meher', echo: 'You went quiet. Now I’m wondering what you’re keeping from us.' }
+      }
+    ]
+  },
+
+  late: {
+    place: 'blue', title: 'Forty minutes late',
+    who: 'With Ishaan',
+    brief: 'You’re forty minutes late to meet your oldest friend. It’s the third time this month. He’s still at the table.',
+    people: ['Ishaan'], cafe: true,
+    beats: [
+      {
+        lines: [{ who: 'Ishaan', text: 'I nearly left. I’ve been sitting here for forty minutes.' }],
+        replies: [
+          { tone: 'sharp', text: 'Traffic was insane. It’s not like I did it on purpose.', seat: 'Ishaan', echo: 'I know it wasn’t on purpose. I was hoping you’d notice it still happened to me.' },
+          { tone: 'big', text: 'You won’t believe the day I’ve had.', seat: 'Ishaan', echo: 'I waited forty minutes, and the first thing I got was your day.' },
+          { tone: 'open', text: 'Forty minutes is a long time to sit alone. I’m sorry.', seat: 'Ishaan', echo: 'I had a speech ready. It was about exactly that.' }
+        ],
+        silence: { tone: 'gone', seat: 'Ishaan', echo: 'No sorry, no reason. I wondered if you’d even noticed the time.' }
+      },
+      {
+        after: {
+          open: [{ who: 'Ishaan', text: 'Thanks. It’s the third time this month, though. I feel like the easy one to keep waiting.' }],
+          hurt: [{ who: 'Ishaan', text: 'It’s the third time this month. I feel like the easy one to keep waiting.' }]
+        },
+        replies: [
+          { tone: 'sharp', text: 'I’m sorry you feel that way.', seat: 'Ishaan', echo: 'That was a sentence about my feelings. I was talking about your clock.' },
+          { tone: 'gone', text: 'You’re right, I’m a terrible friend.', seat: 'Ishaan', echo: 'Now I have to tell you you’re not. I came here to be looked after for once.' },
+          { tone: 'open', text: 'I think I do that. I’m late with the people I’m sure of.', seat: 'Ishaan', echo: 'That’s awful, and it’s also sort of a compliment. Thank you for saying it.' }
+        ],
+        silence: { tone: 'gone', seat: 'Ishaan', echo: 'I’ve been practising that sentence for a week. It’s still hanging there.' }
+      },
+      {
+        after: {
+          open: [{ who: 'Ishaan', text: 'So what do we do about it?' }],
+          hurt: [{ who: 'Ishaan', text: 'Forget it. Do we just carry on like this?' }]
+        },
+        replies: [
+          { tone: 'big', text: 'Let’s do next Thursday. I’ll pick somewhere near me.', seat: 'Ishaan', echo: 'Near you. Right.' },
+          { tone: 'sharp', text: 'Can we not make tonight about this?', seat: 'Ishaan', echo: 'It was about this for forty minutes. You just weren’t here for it.' },
+          { tone: 'open', text: 'Next time I’ll come to you, and I’ll be there first.', seat: 'Ishaan', echo: 'I’ll believe it when I see you at the table. I’d really like to see you at the table.' }
+        ],
+        silence: { tone: 'gone', seat: 'Ishaan', echo: 'I told you it was fine. I’ll probably take longer to say yes next time.' }
+      }
+    ]
   }
+};
+
+// A message worth sending to somebody real, chosen by how you mostly came across.
+export const ASK = {
+  open:  'Honest question: when we disagree, how do I come across to you?',
+  sharp: 'Honest question: do I get sharp with you when I’m stressed? What does it look like from your side?',
+  big:   'Honest question: do I leave you enough room when we talk? Tell me about a time I didn’t.',
+  gone:  'Honest question: when things get hard, do I go quiet on you? What do you end up assuming?'
 };

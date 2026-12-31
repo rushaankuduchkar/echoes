@@ -25,7 +25,8 @@
     <b>Echoes.</b><span><i></i><i></i><i></i>by rush</span>
   </button>
   <nav>
-    <button class="chip" id="notes" hidden>Notes</button>
+    <button class="chip" id="about">About</button>
+    <button class="chip" id="notes" hidden>Pattern</button>
     <button class="chip" id="sound" aria-pressed="true">Sound on</button>
     <button class="chip" id="leave" hidden>Leave</button>
   </nav>
@@ -39,10 +40,19 @@
 <div id="veil"></div>
 
 <dialog id="book" aria-labelledby="bookTitle">
-  <h2 id="bookTitle">Your notes</h2>
+  <h2 id="bookTitle">Your pattern</h2>
   <p class="small">Kept in this browser only. Nothing is uploaded.</p>
+  <div id="bookSum"></div>
   <ul id="bookList"></ul>
-  <div class="row"><button class="solid" id="bookClose">Close</button><button class="link" id="bookClear">Delete all notes</button></div>
+  <div class="row"><button class="solid" id="bookClose">Close</button><button class="link" id="bookClear">Delete everything</button></div>
+</dialog>
+
+<dialog id="askBox" aria-labelledby="askTitle">
+  <h2 id="askTitle">Ask someone real</h2>
+  <p>Aarav, Neha and the others are made up. Someone you know could tell you the true version. Change the words so they sound like you.</p>
+  <textarea id="askText" rows="3" aria-label="Message"></textarea>
+  <div class="row"><button class="solid" id="askSend">Send it</button><button class="link" id="askClose">Not now</button></div>
+  <p class="small" id="askSaid" role="status"></p>
 </dialog>
 
 <noscript><p style="position:fixed;inset:40% 24px auto;text-align:center">Echoes needs JavaScript turned on to run.</p></noscript>

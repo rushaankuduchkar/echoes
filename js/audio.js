@@ -6,7 +6,11 @@ const VOICE = {
   Rhea:   { base: 330, type: 'sine',     scale: [0, 2, 3, 7, 9] },
   Prachi: { base: 440, type: 'sine',     scale: [0, 2, 4, 7, 9] },
   Kabir:  { base: 165, type: 'triangle', scale: [0, 2, 4, 7, 9] },
-  Neha:   { base: 294, type: 'sine',     scale: [0, 3, 5, 7, 10] }
+  Neha:   { base: 294, type: 'sine',     scale: [0, 3, 5, 7, 10] },
+  Vikram: { base: 147, type: 'triangle', scale: [0, 2, 5, 7, 9] },
+  Meher:  { base: 392, type: 'sine',     scale: [0, 2, 4, 7, 11] },
+  Dev:    { base: 196, type: 'triangle', scale: [0, 3, 5, 7, 8] },
+  Ishaan: { base: 247, type: 'triangle', scale: [0, 2, 3, 7, 10] }
 };
 const CHORD = { hall: [98, 147, 220], red: [87.3, 130.8, 155.6], amber: [110, 164.8, 277.2], blue: [73.4, 110, 174.6] };
 
@@ -72,6 +76,8 @@ export function you(tone, level, far = 0) {
   if (tone === 'gone')  [330, 262, 208].forEach((f, i) => hit(f, { ...o, vol: v * .5 / (i + 1), dur: .7, at: i * .26, bend: .9 }));
   noise(1.3, tone === 'sharp' ? 2600 : 900, 160, .05 + level * .05, far ? wet : dry);
 }
+export const note = (f, dur = .5) => hit(f, { dur, vol: .2 });
+export const knock = () => { if (ctx) { hit(150, { dur: .07, vol: .5, bend: .55 }); noise(.05, 1400, 500, .3, dry); } };
 export const tick = up => hit(up ? 520 : 390, { dur: .09, vol: .07 });
 export const door = () => { if (ctx) { noise(1.4, 200, 1100, .12, wet); hit(98, { dur: 1.6, vol: .14 }); } };
 export const land = tone => hit(tone === 'open' ? 523 : tone === 'big' ? 58 : tone === 'sharp' ? 740 : 185, { dur: .8, vol: .16, far: 1, bend: tone === 'open' ? 1.01 : .7 });

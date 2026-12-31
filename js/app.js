@@ -1,6 +1,7 @@
-import { ROOMS, TONES, VOLUME } from './scenes.js';
+import { PLACES, ROOMS, TONES, VOLUME, ASK } from './scenes.js';
 import * as sfx from './audio.js';
 import { createWorld } from './world.js';
+import { stations } from './about.js';
 
 const $ = s => document.querySelector(s);
 const top_ = $('#top'), dock = $('#dock'), live = $('#live'), veil = $('#veil');
@@ -37,32 +38,39 @@ const room = name => { document.body.dataset.room = name; $('meta[name=theme-col
 
 // Keep the figures in whatever space the words leave free.
 function measure() {
-  const t = top_.childElementCount ? top_.getBoundingClientRect().bottom : 60;
-  const b = dock.childElementCount ? innerHeight - dock.getBoundingClientRect().top : 20;
-  const wide = innerWidth > 760;
-  const inHall = document.body.dataset.room === 'hall';
-  world.inset(t * (wide && !inHall ? .95 : 1), b * (wide && !inHall ? .55 : 1), wide && S.away ? innerWidth * .13 : 0);
+  const W = innerWidth, H = innerHeight, main = $('main'), side = W > H && H <= 540, wide = W > 760;
+  const t = top_.childElementCount ? top_.getBoundingClientRect().bottom + main.scrollTop : 60;
+  const dh = dock.childElementCount ? dock.offsetHeight : 0, open = ['hall', 'about'].includes(document.body.dataset.room) || document.body.dataset.mode === 'about';
+  main.classList.toggle('spill', side ? Math.max(t, dh + 70) > H : t + dh + 24 > H);
+  if (side) return world.inset(t * .72, 0, -W * .25);          // phone on its side: words right, room left
+  world.inset(t * (wide && !open ? .95 : 1), Math.min(dh + 20, H * .6) * (wide && !open ? .55 : 1), wide && S.away ? W * .13 : wide && W > H * 1.15 && document.body.dataset.mode ? Math.min(W * .15, 260) : 0);
 }
-new ResizeObserver(measure).observe(top_); new ResizeObserver(measure).observe(dock);
+new ResizeObserver(measure).observe(top_); new ResizeObserver(measure).observe(dock); addEventListener('resize', () => requestAnimationFrame(measure));
+
+// The four figures as small drawings, for places the 3D ones can't go.
+const BODY = 'M12 2.6a3.7 3.7 0 0 1 2.3 6.6c2 .9 2.6 2.4 2.1 4.6-.5 2.2.5 4.6 2.2 7.2H5.4c1.7-2.6 2.7-5 2.2-7.2-.5-2.2.1-3.7 2.1-4.6A3.7 3.7 0 0 1 12 2.6Z';
+const STAR = Array.from({ length: 22 }, (_, i) => { const a = i / 22 * Math.PI * 2 - Math.PI / 2, d = i % 2 ? 4.6 : 11 - (i % 3); return `${(12 + Math.cos(a) * d).toFixed(1)} ${(12 + Math.sin(a) * d).toFixed(1)}`; }).join('L');
+const glyph = tone => { const g = el('span', 'glyph'); g.setAttribute('aria-hidden', 'true');
+  g.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor">${{ open: `<path d="${BODY}"/>`, sharp: `<path d="M${STAR}Z"/>`, big: `<path transform="matrix(1.75 0 0 1.3 -9 -4.4)" d="${BODY}"/>`, gone: `<path transform="matrix(.72 0 0 .72 3.4 6)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.2 2" d="${BODY}"/>` }[tone]}</svg>`; return g; };
 
 // ---- hall -----------------------------------------------------------------------
 const typeOf = tones => { const c = {}; tones.forEach(t => c[t] = (c[t] || 0) + 1); return Object.keys(c).find(k => c[k] >= 2) || null; };
 
 const hall = scene(async () => {
   sfx.micOff(); sfx.stopBack(); S = {};
-  const swap = document.body.dataset.room !== 'hall';
+  const swap = document.body.dataset.room !== 'hall' || document.body.dataset.mode === 'about'; delete document.body.dataset.mode;
   if (swap) { put(top_); put(dock); veil.classList.add('on'); await wait(500); }
   room('hall'); sfx.room('hall');
   const last = visits.at(-1), shape = last && (typeOf(last.tones) || last.tones.at(-1));
   world.hall(shape); world.heat(null);
-  $('#leave').hidden = true; $('#notes').hidden = !visits.length;
+  $('#leave').hidden = true; $('#about').hidden = false; $('#notes').hidden = !visits.length;
 
   const head = el('div'); head.append(el('h1', '', 'Hear how the world experiences you.'),
     el('p', 'lede', flat ? 'Walk into a hard conversation, say what you’d really say, then hear it from the other person’s seat. This browser can’t show the 3D rooms, but everything else works.' : last ? `Last time you came across as ${TONES[shape].name.toLowerCase()}, so that’s how you’re standing here. Pick a room and see if it changes.`
       : 'That’s you in the middle. Walk into a hard conversation, say what you’d really say, then hear it from the other person’s seat.'));
   const list = el('div', 'rooms');
-  for (const [k, R] of Object.entries(ROOMS)) {
-    const b = btn('', null, () => enter(k)); b.append(el('b', '', R.title), el('span', '', R.who));
+  for (const [k, R] of Object.entries(PLACES)) {
+    const b = btn('', null, () => enter(k)); b.append(el('b', '', R.title), el('span', '', R.line));
     b.onpointerenter = b.onfocus = () => world.heat(k); b.onpointerleave = b.onblur = () => world.heat(null);
     list.append(b);
   }
@@ -70,24 +78,41 @@ const hall = scene(async () => {
   veil.classList.remove('on');
 });
 
-const enter = scene(async k => {
+// Through a door. `direct` skips the choice and goes straight to one conversation.
+const enter = scene(async (k, direct) => {
   sfx.start(); sfx.door();
-  const R = ROOMS[k];
-  if (history.state?.room !== k) history.pushState({ room: k }, '');
-  $('#notes').hidden = true; $('#leave').hidden = false;
-  top_.classList.add('out'); dock.classList.add('out'); world.heat(k);
-  await go(world.enter(k));
-  room(k); veil.classList.add('now', 'on'); world.room(k, R.people); veil.offsetWidth; veil.classList.remove('now');
-  sfx.room(k); S = { room: k, replies: [] };
-  const head = el('div'); head.append(el('h2', '', R.title), el('p', 'lede', R.brief));
-  const start = btn('solid flip', 'Take your seat', () => play(k));
-  const m = el('div', 'mid'); m.append(start);
-  put(top_, head); put(dock, m); veil.classList.remove('on'); start.focus({ preventScroll: true });
+  if (!history.state?.room) history.pushState({ room: k }, '');
+  $('#notes').hidden = $('#about').hidden = true; $('#leave').hidden = false;
+  top_.classList.add('out'); dock.classList.add('out');
+  if (document.body.dataset.mode) { delete document.body.dataset.mode; world.hall(); }
+  world.heat(k); await go(world.enter(k));
+  room(k); veil.classList.add('now', 'on'); world.room(k); veil.offsetWidth; veil.classList.remove('now');
+  sfx.room(k); S = { place: k };
+  if (direct) brief(direct); else choices(k);
+  veil.classList.remove('on');
 });
+function choices(k) {
+  const P = PLACES[k], head = el('div'), list = el('div', 'pick');
+  head.append(el('h2', '', P.title), el('p', 'lede', 'Two conversations happen here. Which one do you want to walk into?'));
+  for (const [id, R] of Object.entries(ROOMS)) if (R.place === k) {
+    const b = btn('', null, () => { sfx.tick(1); brief(id); }), last = visits.findLast?.(v => v.room === id);
+    b.append(el('b', '', R.title), el('span', '', R.who)); if (last) { const g = el('i', 'been'); last.tones.forEach(t => g.append(glyph(t))); g.append(document.createTextNode('last time')); b.append(g); }
+    list.append(b);
+  }
+  put(top_, head); put(dock, list);
+}
+function brief(id) {
+  const R = ROOMS[id]; S = { room: id, place: R.place, replies: [], order: [] };
+  world.room(R.place, R.people, R);
+  const head = el('div'); head.append(el('h2', '', R.title), el('p', 'lede', R.brief));
+  const start = btn('solid flip', 'Take your seat', () => play(id)), m = el('div', 'mid');
+  m.append(start, btn('link', 'Pick the other one', () => { world.room(R.place); choices(R.place); }));
+  put(top_, head); put(dock, m); start.focus({ preventScroll: true });
+}
 
 // ---- the conversation ------------------------------------------------------------
-function speechBox(who) {
-  const box = el('div', 'speech'), said = el('span'), rest = el('span', 'rest');
+function speechBox(who, text) {
+  const box = el('div', 'speech'), said = el('span'), rest = el('span', 'rest', text);
   box.setAttribute('aria-hidden', 'true'); box.append(el('span', 'who', who), said, rest);
   put(top_, box);
   if (innerWidth > 760) { // stand the words over whoever is saying them
@@ -98,7 +123,7 @@ function speechBox(who) {
 }
 // Speaks one line. `cut()` stops them mid-sentence.
 function speak(line) {
-  const { said, rest } = speechBox(line.who), text = line.text; tell(`${line.who}: ${text}`);
+  const { said, rest } = speechBox(line.who, line.text), text = line.text; tell(`${line.who}: ${text}`);
   let i = 0, syl = 0, timer, done; const r = run;
   const finished = new Promise(res => done = res);
   const step = () => {
@@ -142,7 +167,7 @@ async function turn(R, i) {
   await wait(700);
   let cutIn = false, pause = null, pick;
   do {
-    pick = await go(choose(beat));
+    pick = await go(choose(beat, ended || pause !== null ? null : talk.finished, lastLine.who));
     if (pause === null) { cutIn = talk.cut(); pause = cutIn ? 0 : (performance.now() - ended) / 1000; }
     if (pick.silent) break;
     const how = await go(deliver(pick.text));
@@ -161,12 +186,13 @@ async function turn(R, i) {
 }
 
 const shuffle = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-function choose(beat) {
+function choose(beat, talking, who) {
   beat.order ||= shuffle(beat.replies);
   return new Promise(res => {
     const box = el('div'), list = el('div', 'replies'), m = el('div', 'mid');
     beat.order.forEach(o => list.append(btn('', o.text, () => { sfx.tick(1); res({ ...o }); })));
     m.append(btn('link', 'Say nothing', () => { sfx.tick(0); res({ ...beat.silence, silent: true }); }));
+    if (talking) { const w = el('span', 'still', `${who} is still talking`); m.append(w); talking.then(() => w.remove()); }
     box.append(list, m); put(dock, box);
   });
 }
@@ -221,6 +247,13 @@ function aside(r) {
   if (r.text && r.pause < 1.2 && r.tone !== 'open') return 'You answered so fast I don’t think you’d heard me.';
   return null;
 }
+// You guess before you're told. The distance between the two is the point of the whole thing.
+const guess = r => new Promise(res => {
+  const box = el('div', 'guess'), row = el('div', 'four');
+  box.append(el('p', 'ask', `How do you think you looked to ${r.seat}?`));
+  for (const [k, T] of Object.entries(TONES)) { const b = btn('', null, () => { sfx.tick(1); res(k); }); b.append(glyph(k), el('b', '', T.name), el('span', '', T.hint)); row.append(b); }
+  box.append(row); put(dock, box); tell(`How do you think you looked to ${r.seat}?`);
+});
 async function echoes(R, which) {
   S.away = true;
   for (const n of which) {
@@ -230,13 +263,16 @@ async function echoes(R, which) {
     const box = el('div'); box.append(el('span', 'seatline', which.length > 1 && n === which[0] ? `You’re in ${r.seat}’s seat now. That’s you.` : `${r.seat}’s seat`));
     put(top_, box); await wait(n === which[0] ? 1500 : 700);
     box.append(el('p', `heard ${r.tone} ${r.text ? 'l' + r.level : ''}`, r.text || 'You said nothing.')); measure();
+    await wait(700); r.guess = await go(guess(r)); put(dock);
     world.showYou(r.tone, r.level);
     if (r.audio) sfx.playBack(r.audio, r.tone); else if (r.text) sfx.you(r.tone, r.level, 1);
     await wait(r.audio ? Math.min(6000, Math.max(1900, r.audio.duration * 1000 + 300)) : 1900);
     sfx.land(r.tone);
     await go(new Promise(res => {
       const t = el('div', 'thought'), extra = aside(r);
-      t.append(el('b', '', `What ${r.seat} didn’t say`), el('p', '', r.echo)); if (extra) t.append(el('p', 'also', extra));
+      const v = el('div', 'verdict'), right = r.guess === r.tone;
+      v.append(glyph(r.tone), el('span', '', right ? `You guessed ${TONES[r.guess].name.toLowerCase()}, and that’s what ${r.seat} saw.` : `You guessed ${TONES[r.guess].name.toLowerCase()}. ${r.seat} saw ${TONES[r.tone].name.toLowerCase()}.`));
+      t.append(v, el('b', '', `What ${r.seat} didn’t say`), el('p', '', r.echo)); if (extra) t.append(el('p', 'also', extra));
       const next = btn('solid', n === which.at(-1) ? 'See all three' : 'Next moment', res);
       t.append(next); put(dock, t); tell(`What ${r.seat} didn’t say: ${r.echo} ${extra || ''}`); next.focus({ preventScroll: true });
     }));
@@ -250,6 +286,7 @@ function facts() {
   const said = S.replies.filter(r => r.text), waits = S.replies.filter(r => !r.cutIn).map(r => r.pause), cuts = S.replies.filter(r => r.cutIn).length, out = [];
   if (waits.length) { const s = waits.reduce((a, b) => a + b, 0) / waits.length; out.push(`You took ${s < 10 ? s.toFixed(1) : Math.round(s)} seconds to answer, on average.`); }
   if (cuts) out.push(cuts === 1 ? 'You cut someone off once.' : `You cut someone off ${cuts} times.`);
+  const asked = said.filter(r => r.text.includes('?')).length; if (asked) out.push(asked === 1 ? 'You asked one question.' : `You asked ${asked} questions.`);
   if (!said.length) out.push('You never spoke.');
   else if (said.every(r => r.level === 2)) out.push('You were loud every time.');
   return out.join(' ');
@@ -258,12 +295,12 @@ const after = scene(async k => {
   sfx.micOff(); S.mic = false;
   const tones = S.replies.map(r => r.tone), main = typeOf(tones), all = new Set(tones).size === 1;
   S.visit ||= { room: k, at: Date.now(), first: tones, note: '' };
-  Object.assign(S.visit, { tones }); if (!visits.includes(S.visit)) visits.push(S.visit); store(visits);
+  S.visit.guesses ||= S.replies.map(r => r.guess); Object.assign(S.visit, { tones }); if (!visits.includes(S.visit)) visits.push(S.visit); store(visits);
   world.trio(tones, S.replies.map(r => r.level), 0);
 
-  const head = el('div', 'wide');
+  const hits = S.replies.filter(r => r.guess === r.tone).length, head = el('div', 'wide');
   head.append(el('h2', '', main ? `${all ? 'Every time' : 'Mostly'}, you came across as ${TONES[main].name.toLowerCase()}.` : 'Three answers, three different people.'),
-    el('p', 'lede', `${main ? TONES[main].line + ' ' : ''}${facts()}`));
+    el('p', 'lede', `${hits === 3 ? 'You read yourself right all three times.' : hits ? `You read yourself right ${hits === 1 ? 'once' : 'twice'} out of three.` : 'You didn’t guess any of the three.'} ${facts()}`));
   const three = el('div', 'three'); three.style.maxWidth = Math.max(330, world.gap() * 3) + 'px';
   S.replies.forEach((r, i) => {
     const c = el('div'); c.append(el('b', '', TONES[r.tone].name));
@@ -271,12 +308,23 @@ const after = scene(async k => {
     const b = btn('link', 'Try again', () => { store(visits); play(k, i, true); }); b.setAttribute('aria-label', `Go back to moment ${i + 1} and answer differently`);
     c.append(b); three.append(c);
   });
-  const keep = el('div', 'keep'), note = el('textarea'); note.value = S.visit.note; note.placeholder = 'One thing to do differently next time'; note.maxLength = 400; note.setAttribute('aria-label', note.placeholder);
+  const keep = el('div', 'keep'), note = el('textarea'); note.value = S.visit.note; note.placeholder = 'One thing to try next time'; note.maxLength = 400; note.setAttribute('aria-label', note.placeholder);
   note.oninput = () => { S.visit.note = note.value; store(visits); };
-  const row = el('div', 'row'); row.append(btn('solid flip', 'Back to the hall', leave), btn('link', 'Save as a picture', picture));
+  const row = el('div', 'row'); row.append(btn('solid flip', 'Back to the hall', leave), btn('link', 'Ask someone real', () => askReal(main)), btn('link', 'Save picture', picture));
   keep.append(note, row);
   const box = el('div'); box.append(three, keep); put(top_, head); put(dock, box);
 });
+
+// Imagining how you come across has a ceiling. Asking doesn't.
+function askReal(main) {
+  const t = $('#askText'), go_ = $('#askSend'), can = !!navigator.share;
+  t.value = ASK[main || 'open']; go_.textContent = can ? 'Send it' : 'Copy it'; $('#askSaid').textContent = '';
+  go_.onclick = async () => {
+    try { if (can) await navigator.share({ text: t.value }); else { await navigator.clipboard.writeText(t.value); $('#askSaid').textContent = 'Copied. Now paste it to them.'; } }
+    catch (e) { if (e.name !== 'AbortError') { t.select(); $('#askSaid').textContent = 'Couldn’t copy. The message is selected, so copy it by hand.'; } }
+  };
+  $('#askBox').showModal();
+}
 
 async function picture() {
   const w = 1080, h = 1350, c = world.still(w, h); if (!c) return;
@@ -294,10 +342,26 @@ async function picture() {
   }, 'image/png');
 }
 
+// ---- about ------------------------------------------------------------------------------
+const about = scene(async (n = 0) => {
+  sfx.start(); if (!history.state?.room) history.pushState({ room: 'about' }, '');
+  document.body.dataset.mode = 'about'; $('#leave').hidden = false; $('#about').hidden = $('#notes').hidden = true;
+  const list = stations({ el, btn, world, sfx, glyph, tell, wait, go, measure, enter: id => enter(ROOMS[id].place, id) }), st = list[n];
+  top_.classList.add('out'); dock.classList.add('out'); await wait(calm || !dock.childElementCount ? 0 : 260);
+  world.about(st.stage);
+  const head = el('div', 'station'); head.append(el('h2', '', st.title), el('p', 'lede', st.text));
+  const box = el('div', 'demo'), body = el('div', 'body'), nav = el('div', 'steps'), dots = el('span', 'dots');
+  list.forEach((s, i) => { const d = btn('', null, () => about(i)); d.setAttribute('aria-label', `${i + 1}. ${s.title}`); if (i === n) d.setAttribute('aria-current', 'step'); dots.append(d); });
+  nav.append(n ? btn('link', 'Back', () => about(n - 1)) : el('span'), dots, n < list.length - 1 ? btn('solid flip', 'Next', () => about(n + 1)) : btn('solid flip', 'Pick a room', () => leave()));
+  new MutationObserver(() => head.classList.toggle('done', !!body.querySelector('.out-text.on'))).observe(body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  st.play(body); box.append(body, nav); put(top_, head); put(dock, box); $('main').scrollTop = 0; tell(`${st.title} ${st.text}`);
+});
+$('#about').onclick = () => about(0);
+
 // ---- chrome ----------------------------------------------------------------------------
 function leave() { if (history.state?.room) history.back(); else hall(); }
-addEventListener('popstate', () => hall());
-$('#home').onclick = $('#leave').onclick = () => { if (document.body.dataset.room !== 'hall' || history.state?.room) leave(); };
+addEventListener('popstate', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); hall(); });
+$('#home').onclick = $('#leave').onclick = () => { if (document.body.dataset.room !== 'hall' || document.body.dataset.mode || history.state?.room) leave(); };
 
 let quiet = false; try { quiet = localStorage.getItem('echoes.quiet') === '1'; } catch {}
 const sound = $('#sound'), showSound = () => { sound.textContent = quiet ? 'Sound off' : 'Sound on'; sound.setAttribute('aria-pressed', !quiet); sfx.setMuted(quiet); };
@@ -306,17 +370,30 @@ addEventListener('pointerdown', () => { const first = !S.woke; sfx.start(); if (
 
 const stage = $('#stage');
 addEventListener('pointermove', e => world.point(e.clientX, e.clientY), { passive: true });
-stage.addEventListener('pointermove', e => { if (document.body.dataset.room !== 'hall') return; const h = world.pick(e.clientX, e.clientY); world.heat(h.door || null); stage.style.cursor = h.door ? 'pointer' : ''; });
-stage.addEventListener('click', e => { if (document.body.dataset.room !== 'hall' || dock.classList.contains('out')) return; const h = world.pick(e.clientX, e.clientY); if (h.door) enter(h.door); else if (h.floor) { world.ripple(); sfx.you('open', 0, 1); } });
+stage.addEventListener('pointermove', e => { if (document.body.dataset.room !== 'hall' || document.body.dataset.mode) return; const h = world.pick(e.clientX, e.clientY); world.heat(h.door || null); stage.style.cursor = h.door ? 'pointer' : ''; });
+stage.addEventListener('click', e => { if (document.body.dataset.room !== 'hall' || document.body.dataset.mode || dock.classList.contains('out')) return; const h = world.pick(e.clientX, e.clientY); if (h.door) enter(h.door); else if (h.floor) { world.ripple(); sfx.you('open', 0, 1); } });
 
 const book = $('#book');
 $('#notes').onclick = () => {
-  const list = $('#bookList'); list.replaceChildren(...[...visits].reverse().map(v => {
-    const li = el('li'), c = { red: '#c8301e', amber: '#f0a818', blue: '#1d3fc0' }[v.room]; li.style.setProperty('--c', c);
-    li.append(el('b', '', ROOMS[v.room].title), el('div', 'small', `${new Date(v.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}. ${v.tones.map(t => TONES[t].name).join(', ')}.`));
+  const pairs = visits.flatMap(v => (v.guesses || []).map((g, i) => [g, (v.first || v.tones)[i]])).filter(([g]) => g), hits = pairs.filter(([a, b]) => a === b).length;
+  const sum = $('#bookSum'), low = t => TONES[t].name.toLowerCase(); sum.replaceChildren();
+  if (pairs.length) {
+    sum.append(el('p', 'big', `You’ve read yourself right ${hits} out of ${pairs.length} times.`));
+    const miss = {}; pairs.forEach(([a, b]) => { if (a !== b) miss[a + '>' + b] = (miss[a + '>' + b] || 0) + 1; });
+    const top = Object.entries(miss).sort((a, b) => b[1] - a[1])[0];
+    if (top) { const [a, b] = top[0].split('>'), row = el('div', 'gap'); const m = t => { const c = el('span'); c.append(glyph(t), document.createTextNode(TONES[t].name)); return c; };
+      row.append(m(a), el('em', '', 'what you thought'), m(b), el('em', '', 'what they saw')); sum.append(el('p', '', top[1] > 1 ? `Your most common blind spot, ${top[1]} times so far:` : 'Your blind spot so far:'), row); }
+  }
+  for (const [k, P] of Object.entries(PLACES)) { const all = visits.filter(v => ROOMS[v.room]?.place === k).flatMap(v => v.tones); if (!all.length) continue;
+    const c = {}; all.forEach(t => c[t] = (c[t] || 0) + 1); const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; if (best[1] * 2 > all.length) sum.append(el('p', '', `${P.title}, you’re mostly ${low(best[0])} (${best[1]} of ${all.length}).`)); }
+  $('#bookList').replaceChildren(...[...visits].reverse().filter(v => ROOMS[v.room]).map(v => {
+    const li = el('li'), c = { red: '#c8301e', amber: '#f0a818', blue: '#1d3fc0' }[ROOMS[v.room].place], g = el('div', 'row3'); li.style.setProperty('--c', c);
+    v.tones.forEach(t => { const x = el('span'); x.append(glyph(t), document.createTextNode(TONES[t].name)); g.append(x); });
+    li.append(el('b', '', ROOMS[v.room].title), el('div', 'small', new Date(v.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })), g);
     if (v.note) li.append(el('p', '', v.note)); return li;
   })); book.showModal();
 };
+$('#askClose').onclick = () => $('#askBox').close();
 $('#bookClose').onclick = () => book.close();
 $('#bookClear').onclick = () => { if (confirm('Delete every note and past visit? This can’t be undone.')) { visits = []; store(visits); book.close(); hall(); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden) sfx.setMuted(true); else sfx.setMuted(quiet); });
