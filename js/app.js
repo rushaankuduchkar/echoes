@@ -7,10 +7,10 @@ const top_ = $('#top'), dock = $('#dock'), live = $('#live'), veil = $('#veil');
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // If WebGL isn't available the conversation still runs, on plain colour.
-let world;
+let world, flat = false;
 try { world = createWorld($('#stage')); }
 catch (e) {
-  console.warn('3D unavailable', e);
+  console.warn('3D unavailable', e); flat = true;
   const nil = () => Promise.resolve(); world = new Proxy({}, { get: (_, k) =>
     k === 'moodOf' ? () => 0 : k === 'headX' || k === 'gap' ? () => 0 : k === 'pick' ? () => ({}) : k === 'still' ? () => null :
     k === 'wave' ? (t, l, hit) => { setTimeout(() => ROOMS[S.room]?.people.forEach(hit), 500); } : nil });
@@ -58,7 +58,7 @@ const hall = scene(async () => {
   $('#leave').hidden = true; $('#notes').hidden = !visits.length;
 
   const head = el('div'); head.append(el('h1', '', 'Hear how the world experiences you.'),
-    el('p', 'lede', last ? `Last time you came across as ${TONES[shape].name.toLowerCase()}, so that’s how you’re standing here. Pick a room and see if it changes.`
+    el('p', 'lede', flat ? 'Walk into a hard conversation, say what you’d really say, then hear it from the other person’s seat. This browser can’t show the 3D rooms, but everything else works.' : last ? `Last time you came across as ${TONES[shape].name.toLowerCase()}, so that’s how you’re standing here. Pick a room and see if it changes.`
       : 'That’s you in the middle. Walk into a hard conversation, say what you’d really say, then hear it from the other person’s seat.'));
   const list = el('div', 'rooms');
   for (const [k, R] of Object.entries(ROOMS)) {
